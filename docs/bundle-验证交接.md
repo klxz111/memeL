@@ -30,15 +30,34 @@ bundle 目录：`D:\DSHplugings\memeL-bundle\`
   - `ctx.provide` 存在（cordis service API）
 - UX 自检（无 subagent，按 verification.md 自行执行）：可发现性/主流程/反馈/主题一致性通过
 
+## headless 实测（2026-12-07 补做，通过）
+
+之前误判"当前会话没有 plugin_manager"——实际工具一直在，我把它和 codemode 沙箱
+里的 cf/gh 工具搞混了。纠正后完成实测：
+
+1. `plugin_manager install_bundle target=D:\DSHplugings\memeL-bundle`：
+   - 第一次 `application: failed`，诊断 `memel: Cannot read properties of undefined
+     (reading 'validate')` —— Config 写成裸对象，Cordis 要求 Standard Schema。
+   - 修法：`index.js` 改用 `@deepseek-ai/schemastery` 的 `Schema.object({...})`，
+     `package.json` 加 peerDependencies `@deepseek-ai/schemastery`。
+   - 重装（先 `remove_bundle` 再 `install_bundle`）：**`application: applied`**，
+     唯一 warning 是 OFM 的 `ARTIFACT_VERIFIER_FILE_UNSAFE`（与本 bundle 无关）。
+2. headless profile 实测：
+   - `dsh plugin --profile headless add D:\DSHplugings\memeL-bundle` → 装包成功。
+   - `--patch` overlay 加 memel 行后 `dsh --profile headless --dump-config` → memel 行出现。
+   - boot 运行（Electron 运行时直接跑 `lib/bin.js`）：
+     **修复前** stderr 有 `memel failed to import: ERR_MODULE_NOT_FOUND`；
+     **修复后** 该错误消失，只剩 `MISSING_CREDENTIAL: amdradeon`（已知阻塞，
+     本机无 EXP_AMD_RADEON_KEY，与 bundle 无关）。
+   - 结论：**bundle 在 headless 下成功加载激活**；Host 生命周期代码进入执行路径。
+
 ## 未能执行（诚实边界）
 
-**没有 headless 实测、没有截图。** 原因：
-
-1. 当前会话没有 `plugin_manager` 工具 —— 安装 bundle 的唯一正规入口；
-   按 plugin-development.md，不得手写 profile 的 package.json/cordis.patch.yml 绕过。
-2. 当前会话没有浏览器控制工具 —— verification.md 禁止用 shell 起浏览器、
-   找 rasterizer、画 mock 页面或假装 React/DOM 来产出截图；mock 截图不算验证。
-3. `dsh` 不在 PATH；且 headless 已知卡在 `MISSING_CREDENTIAL`（decisions.md 2026-12-06）。
+1. **没有设置页的视觉截图**：当前会话没有浏览器控制工具；verification.md 禁止
+   用 shell 起浏览器、找 rasterizer、画 mock 页面或假装 React/DOM 产出截图；
+   mock 截图不算验证。设置页的 slot 注册/client 逻辑只做了静态校验。
+2. **headless 任务没跑到模型回答**：本机无 AMD key，卡在 MISSING_CREDENTIAL
+   （decisions.md 2026-12-06 已记录的阻塞）；这不影响"插件是否加载"的判定。
 
 ## 用户侧验证步骤（请在有 plugin_manager 的会话执行）
 
