@@ -14,7 +14,11 @@ if (-not (Test-Path -LiteralPath (Join-Path $datadir '.dolt'))) {
   New-Item -ItemType Directory -Path $datadir -Force | Out-Null
   Push-Location $datadir
   try {
-    dolt init
+    # 坑：无全局 user.name/user.email 时 dolt init 直接失败，后面建表报 "no database selected"（2026-12-07）
+    # why：dolt init 要求提交身份，新环境没配就 exit 1；--name/--email 显式给就不依赖全局配置
+    # how：init 一律显式带身份参数
+    # → 再次出现则升级为 lint 规则
+    dolt init --name 'DSH memeL' --email 'memel@dsh.local'
     dolt sql -q "create table memories (id int primary key auto_increment, content varchar(2000) not null, tags varchar(500), created_at datetime default current_timestamp)"
     dolt add memories
     dolt commit -m 'init memories schema'

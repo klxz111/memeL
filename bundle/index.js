@@ -70,10 +70,24 @@ async function commit(cwd, message) {
   }
 }
 
+// 坑：dolt 全局没配 user.name/user.email 时 init 静默失败，下一句 SQL 误报 "no database selected"（2026-12-07）
+// why：插件假定 dolt 身份已配好；新装/便携环境上 dolt init 因 empty ident 直接失败，返回值被旧码丢弃
+// how：init 显式传 --name/--email（全局有则用全局，否则插件默认身份）并检查退出码
+// → 再次出现则升级为 lint 规则
+async function resolveIdentity() {
+  const name = (await run('dolt', ['config', '--global', '--get', 'user.name'])).out.trim()
+  const email = (await run('dolt', ['config', '--global', '--get', 'user.email'])).out.trim()
+  return { name: name || 'DSH memeL', email: email || 'memel@dsh.local' }
+}
+
 async function ensureRepo(cwd) {
   if (!existsSync(`${cwd}/.dolt`)) {
     mkdirSync(cwd, { recursive: true })
-    await run('dolt', ['init'], cwd)
+    const who = await resolveIdentity()
+    const init = await run('dolt', ['init', '--name', who.name, '--email', who.email], cwd)
+    if (init.code !== 0) {
+      throw new Error(`dolt init failed: ${(init.err || init.out || 'unknown error').trim().split('\n')[0]}`)
+    }
     await sql(cwd, TABLE_DDL)
     await commit(cwd, 'init memories schema')
     return
@@ -105,13 +119,17 @@ export function apply(ctx, config) {
   let stopped = false
 
   async function start() {
-    await ensureRepo(dataDir)
-    if (!config.enabled) { state.error = 'disabled'; return }
-    if (await probePort(config.mcpPort)) {
-      state.error = `port ${config.mcpPort} already in use`
-      return
-    }
+    // 坑：apply 里是 void start()，抛出的 rejection 会被宿主 installFailLoud 当 fatal load failure 直接 exit(1)（2026-12-07）
+    // why：DSH 把插件启动期的 unhandledRejection 视为致命加载失败，一个插件出错能拖死整个应用
+    // how：start 内部全部 try/catch 落 state.error，永远不向外抛；新增启动期逻辑必须放进这个 try
+    // → 再次出现则升级为 lint 规则
     try {
+      await ensureRepo(dataDir)
+      if (!config.enabled) { state.error = 'disabled'; return }
+      if (await probePort(config.mcpPort)) {
+        state.error = `port ${config.mcpPort} already in use`
+        return
+      }
       state.child = spawn('dolt', [
         'sql-server', '--host', '127.0.0.1', '--port', String(config.sqlPort),
         '--mcp-port', String(config.mcpPort), '--mcp-host', '127.0.0.1',
@@ -126,6 +144,7 @@ export function apply(ctx, config) {
       state.error = `MCP port ${config.mcpPort} not listening`
     } catch (e) {
       state.error = String((e && e.message) || e)
+      state.running = false
     }
   }
 
