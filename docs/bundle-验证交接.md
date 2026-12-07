@@ -47,8 +47,11 @@ bundle 目录：`D:\DSHplugings\memeL-bundle\`
    - `--patch` overlay 加 memel 行后 `dsh --profile headless --dump-config` → memel 行出现。
    - boot 运行（Electron 运行时直接跑 `lib/bin.js`）：
      **修复前** stderr 有 `memel failed to import: ERR_MODULE_NOT_FOUND`；
-     **修复后** 该错误消失，只剩 `MISSING_CREDENTIAL: amdradeon`（已知阻塞，
-     本机无 EXP_AMD_RADEON_KEY，与 bundle 无关）。
+     **修复后** 该错误消失，只剩 `MISSING_CREDENTIAL: amdradeon`——
+     变量名是 `AMDRADEON_API_KEY`（不是 EXP_AMD_RADEON_KEY）：key 之前只在实验命令的
+     进程环境里临时设过、按设计不落盘，新 shell 不会继承；headless 需带
+     `amd-headless.patch.yml` 并重新设 `$env:AMDRADEON_API_KEY` 才能跑到模型。
+     与 bundle 加载无关。
    - 结论：**bundle 在 headless 下成功加载激活**；Host 生命周期代码进入执行路径。
 
 ## 未能执行（诚实边界）
