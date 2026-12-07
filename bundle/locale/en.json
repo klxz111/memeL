@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "title": "memeL",
+    "description": "Local Dolt-backed memory with git-style history and a plugin settings page."
+  },
+  "panel": {
+    "status": "Status",
+    "running": "Running",
+    "stopped": "Stopped",
+    "sqlPort": "SQL port",
+    "mcpPort": "MCP port",
+    "dataDir": "Data directory",
+    "enabled": "Start Dolt with DSH",
+    "save": "Save settings",
+    "saved": "Settings saved — Dolt is restarting.",
+    "saveFailed": "Could not save settings: {error}",
+    "hint": "Memory data stays in the local Dolt repository. The MCP endpoint binds to 127.0.0.1 only."
+  }
+}

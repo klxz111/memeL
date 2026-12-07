@@ -1,0 +1,8 @@
+- insert:
+    - id: memel
+      name: '@local/memel'
+      config:
+        enabled: false
+        sqlPort: 3306
+        mcpPort: 7007
+        dataDir: ''

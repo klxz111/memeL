@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "title": "memeL",
+    "description": "基于本地 Dolt 的记忆库，带 git 风格历史与插件设置页。"
+  },
+  "panel": {
+    "status": "状态",
+    "running": "运行中",
+    "stopped": "已停止",
+    "sqlPort": "SQL 端口",
+    "mcpPort": "MCP 端口",
+    "dataDir": "数据目录",
+    "enabled": "随 DSH 启动 Dolt",
+    "save": "保存设置",
+    "saved": "设置已保存，Dolt 正在重启。",
+    "saveFailed": "保存失败：{error}",
+    "hint": "记忆数据保存在本地 Dolt 仓库中，MCP 端点仅绑定 127.0.0.1。"
+  }
+}
