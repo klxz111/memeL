@@ -54,13 +54,41 @@ bundle 目录：`D:\DSHplugings\memeL-bundle\`
      与 bundle 加载无关。
    - 结论：**bundle 在 headless 下成功加载激活**；Host 生命周期代码进入执行路径。
 
-## 未能执行（诚实边界）
+## 设置页视觉验证（2026-12-07 完成，真实截图）
 
-1. **没有设置页的视觉截图**：当前会话没有浏览器控制工具；verification.md 禁止
-   用 shell 起浏览器、找 rasterizer、画 mock 页面或假装 React/DOM 产出截图；
-   mock 截图不算验证。设置页的 slot 注册/client 逻辑只做了静态校验。
-2. **headless 任务没跑到模型回答**：本机无 AMD key，卡在 MISSING_CREDENTIAL
-   （decisions.md 2026-12-06 已记录的阻塞）；这不影响"插件是否加载"的判定。
+**验证方法**：Win32 `SetForegroundWindow` + `mouse_event` 点击真实 DSH 窗口，`System.Drawing`
+截真实屏幕，`read_image` 读图（deepseek-v4.1-flash 支持图像输入）。
+不是 mock、不是 rasterizer、不是另起浏览器。
+
+**经历过三个失败版本，每个都由截图证实**：
+
+| 版本 | 现象 | 根因 |
+|---|---|---|
+| v1 | 卡片渲染但 `Data directory` 为空 | `plugins.bundle.config` **不传** `form` props（只有 `plugins.item` 传）；值全靠 fallback 硬编码 |
+| v2 | 卡片完全不显示 | 改用 `plugins.row.config`，key `@local/memel#memel` 未命中该 slot |
+| v3（现行） | ✅ 正常 | 自己起 bridge 路由 + `configEditor.edit` |
+
+**最终实现（源码逐条核对，非猜测）**：
+- `ctx.inject(['webServer','configEditor'], sctx => ...)` —— 与 `dsh-free-search` 同款
+- `webServer.register({ kind:'exact', path, handler })` —— handler 是 Node 原生
+  `(req, res)`，自己 `writeHead/end`（`dsh-host-webserver/lib/index.js` L375/L471 实证）
+- `configEditor.edit(entry, change)` —— `change(current, inherited) => nextConfig`，
+  **两个参数**（`dsh-config-editor/lib/index.js` L69 实证）
+- ⚠️ **不能用 `settings.mutate`**：它第一个参数是 ns，且 `write()` 检查
+  `isVolatilePath`，普通 Config 字段会抛 `Config field is not volatile`
+  （`dsh-settings/lib/index.js` L488/L507 实证）
+
+**截图证据**（`D:\DSHplugings\scratch\dolt-pilot-20261207\`）：
+`v2-detail.png`（正确回显 dataDir + 中文文案）、`v2-saved.png`（保存后绿色「已保存，Dolt 正在重启。」）
+
+**保存链路已坐实**：桌面 profile `cordis.patch.yml` 里 `memel.config.enabled` 从
+`false` 变成 **`true`**，3306/7007 在监听。
+
+## 已知缺陷（未修）
+
+- **端口占用时插件启动失败**：验证时 Dolt 已被手动起的进程占用（pid 13952，15:25），
+  插件重启后起不来但不报错，`state.error` 只在 bridge 的 `runtime` 字段里，UI 未显示。
+  待修：卡片上显示 `runtime.running`/`runtime.error`。
 
 ## 用户侧验证步骤（请在有 plugin_manager 的会话执行）
 
