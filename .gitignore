@@ -1,0 +1,4 @@
+# Dolt runtime data — never commit
+memdb/
+*.log
+*.err
