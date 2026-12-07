@@ -75,9 +75,24 @@ bundle 目录：`D:\DSHplugings\memeL-bundle\`
 3. 视觉验证用已连接的 DSH Web 页面（不要另起浏览器）。
 4. 发现问题在同一 bundle 修复后重装。
 
-## 下一步（本阶段未做）
+## codemode upstream（2026-12-07 完成并实测通过）
 
-- codemode upstream：确认 bundle 生命周期稳定后，加
-  `{"name":"dolt","url":"http://127.0.0.1:7007/mcp"}`，重启 codemode 子进程，
-  再实测 `mcp__codemode__execute` 调 `dolt/query`。
-- 设置页里固定 `working_branch`/`working_database` 的策略（codemode 阶段定）。
+- `~/.dsh/mcp/codemode/upstreams.json` 加 `{"name":"dolt","url":"http://127.0.0.1:7007/mcp"}`，
+  备份 `upstreams.json.bak-before-dolt-20261207-152538`，cf/gh 未动。
+- 重启 DSH 后新 codemode 进程（PID 13684）读到新配置：
+  `mcp__codemode__search` 的 `spec.tools` 从 46（cf 7 + gh 39）变成 **91**，
+  新增 45 个 Dolt 工具（`query`、`create_dolt_commit`、`list_dolt_branches`、
+  `merge_dolt_branch`、`dolt_reset_soft` 等）。
+  ⚠️ 注意：Dolt 工具名是**裸名**（无 `dolt/` 前缀）——codemode 只在上游重名时加前缀；
+  用 `startsWith('dolt/')` 过滤会误判为 0。
+- 端到端实测（当前会话 `mcp__codemode__execute`）：
+  - `tool("query", {working_branch:"main", working_database:"memdb", query:"select id,content from memories"})`
+    → 返回 3 条记忆 ✅
+  - `tool("list_dolt_branches", {working_branch:"main", working_database:"memdb"})`
+    → 返回 main 分支 + 最新 commit ✅
+- 结论：codemode upstream 完整落地，Dolt 的 git 风格记忆能力已可从 DSH 直接调用。
+
+## 下一步（未做）
+
+- 设置页里固定 `working_branch`/`working_database` 的策略（每个 Dolt 工具都 required）。
+- 把已有的 knowledge/FIXLOG 导入 Dolt 的迁移脚本（独立任务）。
